@@ -4,8 +4,8 @@ FROM ${BASE_IMAGE}
 
 ARG PYTHON_VERSION=3.14
 
-ARG UV_VERSION=0.13.13
-ARG UV_INSTALLER_SHA256=6a1d7a83617dc91eaf8a991bc49a9995582d729805fb49eccc4706e9066c0f4d
+ARG UV_VERSION=0.13.15
+ARG UV_INSTALLER_SHA256=5a0906a450d34d1fe2a5436538ca85129d0bd906a358aad064e0a4936ea4c277
 
 # --- Python と CI 用のツール ----------------------------------------
 RUN dnf -y --refresh --setopt=install_weak_deps=False install \
