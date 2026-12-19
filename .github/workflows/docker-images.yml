@@ -2,10 +2,12 @@
 #
 #   - Pull Request : 変更のあったイメージだけ build (push しない)
 #   - main への push: 変更のあったイメージだけ build & push
+#   - 毎週 (月曜 04:00 JST) と手動実行: 変更の有無に関わらず全イメージを build & push
+#     (ベースイメージ rockylinux:9 や dnf のパッケージ更新 = 脆弱性修正を取り込むため。手動実行は main ブランチ上でのみ push する)
 #   - python / go は rocky9 (ghcr.io/<owner>/rocky9:latest) をベースにするため、
 #     rocky9 -> (python, go) の順に実行する。rocky9 が変更されたら python / go も再 build する。
 #
-# イメージ名 = ghcr.io/<オーナー>/<ディレクトリ名> (タグ: latest, sha-<commit>)
+# イメージ名 = ghcr.io/<オーナー>/<ディレクトリ名> (タグ: latest, sha-<commit>, 日付 YYYYMMDD (JST))
 # go / python はさらに Dockerfile の ARG から取り出した major.minor タグ (go:1.27, python:3.14) を付ける
 name: docker-images
 
@@ -23,6 +25,10 @@ on:
       - "python/**"
       - "go/**"
       - ".github/workflows/*.yml"
+  schedule:
+    # 19:00 UTC (日曜) = 04:00 JST (月曜)
+    - cron: "0 19 * * 0"
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -40,15 +46,18 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+    # schedule / workflow_dispatch のときは全イメージを対象にする
     outputs:
-      rocky9: ${{ steps.filter.outputs.rocky9 }}
-      python: ${{ steps.filter.outputs.python }}
-      go: ${{ steps.filter.outputs.go }}
+      rocky9: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || steps.filter.outputs.rocky9 == 'true') && 'true' || 'false' }}
+      python: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || steps.filter.outputs.python == 'true') && 'true' || 'false' }}
+      go: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || steps.filter.outputs.go == 'true') && 'true' || 'false' }}
     steps:
       # https://github.com/actions/checkout
       - uses: actions/checkout@v7
       # https://github.com/dorny/paths-filter
+      # schedule / workflow_dispatch には比較対象の差分がないため、変更検出は push / PR のときだけ行う
       - id: filter
+        if: github.event_name == 'push' || github.event_name == 'pull_request'
         uses: dorny/paths-filter@v4
         with:
           # python / go は rocky9 が変わったときも対象
@@ -75,7 +84,7 @@ jobs:
     uses: ./.github/workflows/_build-image.yml
     with:
       image: rocky9
-      push: ${{ github.event_name == 'push' }}
+      push: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
 
   # 2) rocky9 の build & push が終わってから実行 (rocky9 がスキップされても実行、失敗したら実行しない)
   python:
@@ -87,7 +96,7 @@ jobs:
     uses: ./.github/workflows/_build-image.yml
     with:
       image: python
-      push: ${{ github.event_name == 'push' }}
+      push: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
       rocky9-base: true
       version-arg: PYTHON_VERSION
 
@@ -100,6 +109,6 @@ jobs:
     uses: ./.github/workflows/_build-image.yml
     with:
       image: go
-      push: ${{ github.event_name == 'push' }}
+      push: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
       rocky9-base: true
       version-arg: GO_VERSION
