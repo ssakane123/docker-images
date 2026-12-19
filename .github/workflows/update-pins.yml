@@ -5,7 +5,7 @@
 #   - pin ごとに別ジョブ・別ブランチ (auto/<pin>-<id>) ・別 PR にする
 #   - 更新が無ければ何もしない。同じ内容の提案済みブランチがあれば再提案しない
 #   - 値の書き換えは pin-updater、commit / push / PR 作成は peter-evans/create-pull-request が行う
-#     (どちらも commit SHA で固定)
+#     (pin-updater は commit SHA、create-pull-request は actions.lock で固定)
 #
 # 前提: リポジトリの Settings > Actions > General で
 #       "Allow GitHub Actions to create and approve pull requests" を有効にしておく。
@@ -73,7 +73,7 @@ jobs:
       BASE_BRANCH: ${{ github.event.repository.default_branch || github.ref_name }}
     steps:
       # https://github.com/actions/checkout
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           # workflow_dispatch を別ブランチから実行しても、常に既定ブランチを基準にする
           ref: ${{ env.BASE_BRANCH }}
@@ -82,7 +82,7 @@ jobs:
 
       # pin-updater は Python 3.14 以上が必要
       # https://github.com/actions/setup-python
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.14"
 
@@ -193,10 +193,10 @@ jobs:
           esac
 
       # commit / push / PR 作成は公開アクションに任せる
-      # https://github.com/peter-evans/create-pull-request (v8.1.3, commit SHA で固定)
+      # https://github.com/peter-evans/create-pull-request (v8.1.3。コミットは actions.lock で固定)
       - id: cpr
         if: steps.proposal.outputs.propose == 'true'
-        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1
+        uses: peter-evans/create-pull-request@v8.1.3
         with:
           token: ${{ github.token }}
           base: ${{ env.BASE_BRANCH }}

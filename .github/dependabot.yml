@@ -1,0 +1,13 @@
+# GitHub Actions の action を最新版に追従させる PR を作る。
+# actions.lock を導入済みの workflow では、Dependabot が lockfile も同じ PR で更新する。
+# (新しく追加した workflow の lockfile への登録は、手元で `gh actions-lock` を実行する)
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    # 公開直後のリリースは取り込まない。侵害されたリリースが公開直後に差し替えられても、
+    # すぐには取り込まれないようにする
+    cooldown:
+      default-days: 7

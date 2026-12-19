@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=https://www.schemastore.org/github-workflow.json
+# .github/workflows/actions.lock が workflow と食い違っていないかを検証する。
+#
+#   - すべての workflow の `uses:` が lockfile に載っていて、ロックされたコミットが実在するかを見る
+#   - 食い違っていたら、手元で `gh actions-lock` を実行して lockfile を更新する
+#   - この workflow 自身も lockfile の対象
+#     (action のバージョンを変えたら `gh actions-lock` を再実行する。Dependabot の PR は自動で更新される)
+#
+# https://github.com/github/gh-actions-lock
+name: verify-lockfile
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# ワークフロー全体は read 権限のみにする
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # https://github.com/actions/checkout
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      # https://github.com/github/gh-actions-lock (verify action)
+      - uses: github/gh-actions-lock@verify/v0.5.1
