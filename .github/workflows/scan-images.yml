@@ -1,0 +1,115 @@
+# yaml-language-server: $schema=https://www.schemastore.org/github-workflow.json
+# GHCR に公開済みのイメージ (rocky9 / python / go の :latest) を Trivy で脆弱性スキャンする。
+#
+#   - 毎日 (05:00 JST)・手動実行・docker-images の完了後に動く
+#   - 結果の見方:
+#       ・実行結果ページの Summary タブ (HIGH / CRITICAL の表)
+#       ・リポジトリの Security > Code scanning (イメージごとに category を分ける)
+#   - 可視化だけが目的なので、脆弱性が見つかってもジョブは失敗させない (exit-code: 0)。
+#     修正版が出ている脆弱性だけを対象にする (ignore-unfixed)
+#   - GHCR へのログインはしない。イメージは public (匿名で pull できる) 前提。
+#     private にした場合は、TRIVY_USERNAME / TRIVY_PASSWORD (secrets.GITHUB_TOKEN) と packages: read の権限を足す
+#   - build / publish の workflow (docker-images.yml) には組み込まない。
+#     公開後に新しく見つかった脆弱性も拾うため、公開済みのイメージを対象にする
+name: scan-images
+
+on:
+  schedule:
+    # 20:00 UTC = 05:00 JST (週次の再 build は月曜 04:00 JST)
+    - cron: "0 20 * * *"
+  workflow_dispatch:
+  workflow_run:
+    workflows: [docker-images]
+    types: [completed]
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+# ワークフロー全体は read 権限のみにする
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: scan ${{ matrix.image }}
+    # PR の build (push しない) では、公開済みのイメージが変わらないのでスキャンしない。
+    # docker-images が失敗・キャンセルされたときもスキャンしない
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request')
+    # イメージが arm64 専用のため
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      # Code scanning に SARIF をアップロードする
+      security-events: write
+    strategy:
+      # 1 つのイメージの失敗で他のイメージのスキャンを止めない
+      fail-fast: false
+      matrix:
+        image: [rocky9, python, go]
+    steps:
+      # https://github.com/actions/checkout
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # GHCR のイメージ名は小文字のみ
+      - id: ref
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${IMAGE}:latest" >> "$GITHUB_OUTPUT"
+
+      # 表形式の結果 -> ジョブサマリー用
+      # https://github.com/aquasecurity/trivy-action (v0.36.0, commit SHA で固定)
+      - name: Trivy scan (table)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: ${{ steps.ref.outputs.image }}
+          format: table
+          output: trivy-table.txt
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          # 可視化だけが目的なので、脆弱性が見つかっても失敗させない
+          exit-code: "0"
+
+      - name: Write job summary
+        env:
+          IMAGE_REF: ${{ steps.ref.outputs.image }}
+        run: |
+          {
+            echo "## Trivy: \`${IMAGE_REF}\`"
+            echo
+            echo "HIGH / CRITICAL (修正版があるもの)"
+            echo
+            echo '```'
+            # ジョブサマリーの上限 (1 MiB) を超えないようにする
+            head -c 500000 trivy-table.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # SARIF -> Code scanning 用
+      - name: Trivy scan (sarif)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: ${{ steps.ref.outputs.image }}
+          format: sarif
+          output: trivy.sarif
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          # SARIF にも severity の絞り込みを適用する
+          limit-severities-for-sarif: true
+          ignore-unfixed: true
+          exit-code: "0"
+
+      # https://github.com/github/codeql-action (v4.39.7, commit SHA で固定)
+      - name: Upload SARIF to Code scanning
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
+        with:
+          sarif_file: trivy.sarif
+          # イメージごとに分けないと、アラートが互いに上書きされる
+          category: trivy-${{ matrix.image }}
