@@ -76,6 +76,7 @@ jobs:
           tags: |
             type=raw,value=latest
             type=sha,prefix=sha-
+            type=raw,value={{date 'YYYYMMDD' tz='Asia/Tokyo'}}
             ${{ steps.version.outputs.minor && format('type=raw,value={0}', steps.version.outputs.minor) || '' }}
 
       # https://github.com/docker/build-push-action
