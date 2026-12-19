@@ -53,12 +53,12 @@ jobs:
       go: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || steps.filter.outputs.go == 'true') && 'true' || 'false' }}
     steps:
       # https://github.com/actions/checkout
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
       # https://github.com/dorny/paths-filter
       # schedule / workflow_dispatch には比較対象の差分がないため、変更検出は push / PR のときだけ行う
       - id: filter
         if: github.event_name == 'push' || github.event_name == 'pull_request'
-        uses: dorny/paths-filter@v4
+        uses: dorny/paths-filter@v4.0.3
         with:
           # python / go は rocky9 が変わったときも対象
           filters: |

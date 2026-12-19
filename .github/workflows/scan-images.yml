@@ -56,7 +56,7 @@ jobs:
       TRIVY_PLATFORM: linux/arm64
     steps:
       # https://github.com/actions/checkout
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
@@ -67,9 +67,9 @@ jobs:
         run: echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${IMAGE}:latest" >> "$GITHUB_OUTPUT"
 
       # 表形式の結果 -> ジョブサマリー用
-      # https://github.com/aquasecurity/trivy-action (v0.36.0, commit SHA で固定)
+      # https://github.com/aquasecurity/trivy-action (v0.36.0。コミットは actions.lock で固定)
       - name: Trivy scan (table)
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: ${{ steps.ref.outputs.image }}
           format: table
@@ -97,7 +97,7 @@ jobs:
 
       # SARIF -> Code scanning 用
       - name: Trivy scan (sarif)
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: ${{ steps.ref.outputs.image }}
           format: sarif
@@ -109,9 +109,9 @@ jobs:
           ignore-unfixed: true
           exit-code: "0"
 
-      # https://github.com/github/codeql-action (v4.39.7, commit SHA で固定)
+      # https://github.com/github/codeql-action (v4.39.7。コミットは actions.lock で固定)
       - name: Upload SARIF to Code scanning
-        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
+        uses: github/codeql-action/upload-sarif@v4.39.7
         with:
           sarif_file: trivy.sarif
           # イメージごとに分けないと、アラートが互いに上書きされる
