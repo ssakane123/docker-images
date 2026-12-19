@@ -51,6 +51,9 @@ jobs:
       fail-fast: false
       matrix:
         image: [rocky9, python, go]
+    env:
+      # Trivy は既定で linux/amd64 を探すため、arm64 専用のイメージでは見つからずに失敗する
+      TRIVY_PLATFORM: linux/arm64
     steps:
       # https://github.com/actions/checkout
       - uses: actions/checkout@v7
