@@ -18,8 +18,8 @@ RUN set -eu; \
     rm /tmp/go.tar.gz
 
 # --- golangci-lint -----------------------------------------------------------
-ARG GOLANGCI_LINT_VERSION=2.13.2
-ARG GOLANGCI_LINT_SHA256=a2a4e0065aa41be71f7c5ac90f271b61751331e5d04314e62afe4027855f0893
+ARG GOLANGCI_LINT_VERSION=2.16.0
+ARG GOLANGCI_LINT_SHA256=528fd13315d32c624407cbd1f8e0193cbb469c3911ff5c998fbc5a40091e1066
 RUN set -eu; \
     dir="golangci-lint-${GOLANGCI_LINT_VERSION}-linux-arm64"; \
     curl -fsSL -o /tmp/golangci-lint.tar.gz \
